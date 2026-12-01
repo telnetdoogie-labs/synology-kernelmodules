@@ -25,9 +25,6 @@ on:
           - open a pull request
           - merge and release
         default: nothing
-  # Weekly check for new Synology sources. Only platforms whose toolchain or kernel
-  # source changed since compiled_modules/sources.json are rebuilt; the new modules
-  # are merged into main and published as a release, with no manual steps.
   schedule:
     - cron: "23 4 * * 1"
   push:
@@ -72,7 +69,7 @@ jobs:
     outputs:
       include: ${{ steps.changed.outputs.include }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
@@ -92,11 +89,9 @@ jobs:
         id: select
         env:
           REQUESTED: ${{ inputs.platforms || 'all' }}
-          # Scheduled runs and releases build legacy platforms too; branch pushes and PRs keep to the main image.
           INCLUDE_LEGACY: ${{ github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || inputs.include_legacy || false }}
         run: bash .github/scripts/select-platforms.sh discovered_platforms.json "$REQUESTED" "$INCLUDE_LEGACY" >> "$GITHUB_OUTPUT"
 
-      # Scheduled runs skip platforms whose sources match what compiled_modules/ was built from.
       - name: Skip unchanged platforms
         id: changed
         env:
@@ -121,8 +116,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "include=$include" >> "$GITHUB_OUTPUT"
 
-      # Every build job uses this exact list, so all platforms build from the same sources.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: discovered-platforms
           path: discovered_platforms.json
@@ -141,19 +135,18 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.matrix.outputs.include) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: discovered-platforms
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
 
-      # The image is the same for every platform, so it is cached between jobs and runs.
       - name: Build compile image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -174,11 +167,10 @@ jobs:
             compile_modules:ci
           sudo chown -R "$(id -u):$(id -g)" out
 
-      # entrypoint.sh exits 0 even when make fails, so check the output here.
       - name: Verify modules
         run: bash .github/scripts/verify-modules.sh "out/${{ matrix.kver }}/${{ matrix.platform }}" "${{ matrix.kver }}"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: modules-${{ matrix.platform }}
           path: out/
@@ -191,19 +183,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: modules-*
           merge-multiple: true
           path: compiled_modules
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: discovered-platforms
           path: ${{ runner.temp }}
 
-      # Record of the exact toolchain and kernel source URLs each built platform came from.
-      # Scheduled runs compare against this to decide what needs rebuilding.
       - name: Record sources
         run: |
           mkdir -p compiled_modules
@@ -227,13 +217,12 @@ jobs:
             done
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: compiled_modules
           path: compiled_modules/
           if-no-files-found: error
 
-  # A pushed tag (e.g. v1.2.0) releases a fresh build of every platform.
   release:
     name: Publish release
     needs: [build, collect]
@@ -242,12 +231,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: compiled_modules
           path: ${{ runner.temp }}/compiled_modules
@@ -260,8 +249,6 @@ jobs:
             "$GITHUB_REF_NAME" "$GITHUB_SHA" "$RUNNER_TEMP/release"
           cat "$RUNNER_TEMP/release/notes.md" >> "$GITHUB_STEP_SUMMARY"
 
-      # Releases are immutable: files can only be attached before a release is published.
-      # A published release for this tag can't take this build's files, so stop early.
       - name: Check the tag has no published release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -271,9 +258,7 @@ jobs:
             exit 1
           fi
 
-      # Creates the release, or fills in a hand-written draft for this tag (keeping its
-      # notes, with the generated notes appended), uploads the files, then publishes it.
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
           files: ${{ runner.temp }}/release/dist/*
           body_path: ${{ runner.temp }}/release/notes.md
@@ -285,10 +270,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/check-release-links.sh "$GITHUB_REF_NAME"
 
-  # Scheduled runs (and manual runs that ask for it): put the new modules in a PR,
-  # merge it, and release everything in compiled_modules/ on main.
-  # This all happens in one job because PRs and tags made with the workflow's token
-  # don't trigger other workflows.
   publish:
     name: Merge and release
     needs: [matrix, build, collect]
