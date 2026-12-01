@@ -64,7 +64,7 @@ Older platforms (avoton, braswell, bromolow, grantley, cedarview) run Linux 3.10
 Only `iptable_raw.ko` and `ip6table_raw.ko` are built for 3.10. overlayfs arrived in Linux 3.18, and Synology's 3.10 kernel source doesn't include it (it ships aufs instead), so there is no `overlay.ko` for these platforms.
 
 ```
-docker build -t compile_modules_legacy ./Dockerfile_legacy
+docker build -t compile_modules_legacy -f Dockerfile_legacy .
 docker run --privileged --rm -v ./compiled_modules:/compiled_modules:rw -e PLATFORM=avoton compile_modules_legacy
 ```
 
