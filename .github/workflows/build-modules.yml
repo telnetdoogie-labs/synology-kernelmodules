@@ -273,7 +273,7 @@ jobs:
 
       # Creates the release, or fills in a hand-written draft for this tag (keeping its
       # notes, with the generated notes appended), uploads the files, then publishes it.
-      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: ${{ runner.temp }}/release/dist/*
           body_path: ${{ runner.temp }}/release/notes.md
@@ -419,7 +419,7 @@ jobs:
           echo "tag=$(cat "$RUNNER_TEMP/release/tag")" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/release/notes.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         if: ${{ steps.prepare.outputs.tag }}
         with:
           tag_name: ${{ steps.prepare.outputs.tag }}
