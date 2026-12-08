@@ -73,7 +73,7 @@ echo
 echo "Setup toolkit..."
 echo
 git clone https://github.com/SynologyOpenSource/pkgscripts-ng
-cd pkgscripts-ng
+cd pkgscripts-ng || exit 1
 
 # Use the build environment for the DSM release the sources came from (e.g. 7.4-90080 -> DSM7.4).
 # Synology sometimes publishes sources before the matching pkgscripts-ng branch,
@@ -93,13 +93,42 @@ cd ..
 
 #------------------------------------------------------
 
+# Download $2 to $1 and check that the archive is whole. Synology's server
+# sometimes resets the connection part way through, and curl's own --retry
+# doesn't cover that, so try again here, resuming where the last try stopped.
+fetch() {
+  fetch_out=$1
+  fetch_url=$2
+  fetch_try=1
+  rm -f "$fetch_out"
+  while :; do
+    curl -fL --progress-bar -C - -o "$fetch_out" "$fetch_url"
+    fetch_rc=$?
+    if [ "$fetch_rc" -eq 0 ]; then
+      xz -t "$fetch_out" && return 0
+      echo "$fetch_out is incomplete or damaged"
+      rm -f "$fetch_out"
+    elif [ "$fetch_rc" -eq 22 ] || [ "$fetch_rc" -eq 33 ]; then
+      # An HTTP error, or a server that can't resume: start over.
+      rm -f "$fetch_out"
+    fi
+    if [ "$fetch_try" -ge 5 ]; then
+      echo "Error: could not download $fetch_url after $fetch_try tries"
+      return 1
+    fi
+    echo "Try $fetch_try of 5 failed, trying again in $((fetch_try * 15)) s..."
+    sleep $((fetch_try * 15))
+    fetch_try=$((fetch_try + 1))
+  done
+}
+
 echo
 echo "Downloads..."
 echo
 #download toolkit
 echo "Downloading toolchain for $PLATFORM"
 toolchain_fn=$(basename "$SYNO_toolchain")
-curl --progress-bar -L -o "$toolchain_fn" "$SYNO_toolchain"
+fetch "$toolchain_fn" "$SYNO_toolchain" || exit 1
 toolchain_folder=$(tar -Jtf "${toolchain_fn}" | cut -d/ -f1 | uniq | head -n 1)
 echo "Downloaded toolchain: $toolchain_fn"
 echo "Archive top-level folder name: $toolchain_folder"
@@ -107,7 +136,7 @@ echo "Archive top-level folder name: $toolchain_folder"
 #download kernel
 echo "Downloading kernel source for $PLATFORM"
 kernel_fn=$(basename "$SYNO_kernel")
-curl --progress-bar -L -o "$kernel_fn" "$SYNO_kernel"
+fetch "$kernel_fn" "$SYNO_kernel" || exit 1
 kernel_folder=$(tar -Jtf "${kernel_fn}" | cut -d/ -f1 | uniq | head -n 1)
 echo "Downloaded kernel source: $kernel_fn"
 echo "Archive top-level-folder name: $kernel_folder"
@@ -119,10 +148,10 @@ echo
 echo "Installs..."
 echo
 # install toolchain
-tar -Jxvf ./${toolchain_fn} -C /usr/local/
+tar -Jxvf ./${toolchain_fn} -C /usr/local/ || exit 1
 
 # install kernel
-tar -Jxvf ./${kernel_fn} -C /usr/local/$toolchain_folder/
+tar -Jxvf ./${kernel_fn} -C /usr/local/$toolchain_folder/ || exit 1
 
 #------------------------------------------------------
 
@@ -135,12 +164,12 @@ echo "Moving $PLATFORM config to .config"
 
 if [ "$SYNO_VERSION" = "5" ]; then
 	echo "copying config for Kernel v5.x..."
-	cd /usr/local/$toolchain_folder/$kernel_folder
-	cp synology/synoconfigs/$PLATFORM .config
+	cd /usr/local/$toolchain_folder/$kernel_folder || exit 1
+	cp synology/synoconfigs/$PLATFORM .config || exit 1
 else
 	echo "copying config for Kernel v4 or below..."
-	cd /usr/local/$toolchain_folder/$kernel_folder
-	cp synoconfigs/$PLATFORM .config
+	cd /usr/local/$toolchain_folder/$kernel_folder || exit 1
+	cp synoconfigs/$PLATFORM .config || exit 1
 fi
 
 if [ "$SYNO_VERSION" = "3" ]; then
