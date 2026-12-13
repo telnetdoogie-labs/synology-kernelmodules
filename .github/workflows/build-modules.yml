@@ -258,7 +258,7 @@ jobs:
             exit 1
           fi
 
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5
         with:
           files: ${{ runner.temp }}/release/dist/*
           body_path: ${{ runner.temp }}/release/notes.md
@@ -283,13 +283,13 @@ jobs:
     env:
       MERGE: ${{ github.event_name == 'schedule' || inputs.publish == 'merge and release' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
 
       # Platforms that failed to build are left out here and retried next week;
       # the run still shows them as failed.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: compiled_modules
           path: ${{ runner.temp }}/compiled_modules
@@ -347,7 +347,7 @@ jobs:
       # credited to whoever started the run, unsigned.
       - name: Open pull request
         id: cpr
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
         with:
           sign-commits: true
           author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
@@ -382,7 +382,7 @@ jobs:
 
       - name: Check out the merge
         if: ${{ steps.merge.outputs.sha }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ steps.merge.outputs.sha }}
           fetch-depth: 0
@@ -400,7 +400,7 @@ jobs:
           echo "tag=$(cat "$RUNNER_TEMP/release/tag")" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/release/notes.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5
         if: ${{ steps.prepare.outputs.tag }}
         with:
           tag_name: ${{ steps.prepare.outputs.tag }}
