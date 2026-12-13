@@ -2,3 +2,6 @@
 
 *.sh text eol=lf
 *.ko binary
+
+# Written by the build workflow; collapse them in PR diffs.
+compiled_modules/** linguist-generated=true
