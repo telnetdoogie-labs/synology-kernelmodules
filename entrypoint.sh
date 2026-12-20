@@ -93,15 +93,27 @@ cd ..
 
 #------------------------------------------------------
 
+# Size of file $1 in bytes, or 0 if it doesn't exist.
+size_of() {
+  if [ -f "$1" ]; then
+    echo $(($(wc -c < "$1")))
+  else
+    echo 0
+  fi
+}
+
 # Download $2 to $1 and check that the archive is whole. Synology's server
 # sometimes resets the connection part way through, and curl's own --retry
 # doesn't cover that, so try again here, resuming where the last try stopped.
+# A try that got more of the file doesn't count against the limit: give up
+# only after 5 tries in a row that got nothing.
 fetch() {
   fetch_out=$1
   fetch_url=$2
   fetch_try=1
   rm -f "$fetch_out"
   while :; do
+    fetch_had=$(size_of "$fetch_out")
     curl -fL --progress-bar -C - -o "$fetch_out" "$fetch_url"
     fetch_rc=$?
     if [ "$fetch_rc" -eq 0 ]; then
@@ -111,9 +123,14 @@ fetch() {
     elif [ "$fetch_rc" -eq 22 ] || [ "$fetch_rc" -eq 33 ]; then
       # An HTTP error, or a server that can't resume: start over.
       rm -f "$fetch_out"
+    elif [ "$(size_of "$fetch_out")" -gt "$fetch_had" ]; then
+      echo "Connection dropped at $(size_of "$fetch_out") bytes, resuming..."
+      fetch_try=1
+      sleep 5
+      continue
     fi
     if [ "$fetch_try" -ge 5 ]; then
-      echo "Error: could not download $fetch_url after $fetch_try tries"
+      echo "Error: could not download $fetch_url after $fetch_try tries in a row with no progress"
       return 1
     fi
     echo "Try $fetch_try of 5 failed, trying again in $((fetch_try * 15)) s..."
