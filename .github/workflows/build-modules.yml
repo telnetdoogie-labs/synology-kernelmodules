@@ -36,6 +36,7 @@ on:
       - entrypoint.sh
       - apply_patches.sh
       - discover_platforms.py
+      - fix_relocs.py
       - .github/scripts/**
       - config_modification.json
       - .github/workflows/build-modules.yml
@@ -46,6 +47,7 @@ on:
       - entrypoint.sh
       - apply_patches.sh
       - discover_platforms.py
+      - fix_relocs.py
       - .github/scripts/**
       - config_modification.json
       - .github/workflows/build-modules.yml
