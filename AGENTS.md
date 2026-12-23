@@ -50,7 +50,7 @@ If you are unsure whether something is in scope, open an issue and ask before wr
 
 Users load these modules into a running kernel as root.
 
-- **Fail closed.** If discovery, a download, a patch, or a build step fails, stop with a clear error. Never fall back to a guessed kernel version, another platform's sources, or an older toolchain without saying so.
+- **Fail closed.** If discovery, a download, a patch, or a build step fails, stop with a clear error. Never fall back to a guessed kernel version, another platform's sources, or an older toolchain without saying so. CI makes one exception: if Synology's server sends a broken toolchain or kernel source, it skips that platform with a warning, except on a tag release.
 - **Never weaken verification.** `verify-modules.sh` checks that every expected module was built, that its `vermagic` matches the platform's kernel exactly, and that 3.x modules contain only relocations the 3.10 loader accepts. Don't loosen these checks or ship a module that fails them.
 - **Platforms come from Synology's archive.** Don't add a hand-maintained platform list. The only table to update is the kernel series table in `discover_platforms.py`, and only when Synology moves to a new kernel series.
 - **Patches must be narrow.** `apply_patches.sh` changes kernel source. Each patch should change only what it must, say why in a comment, and report whether it applied.
