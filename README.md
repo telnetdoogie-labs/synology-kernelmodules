@@ -1,142 +1,208 @@
-# Compiling Optional Kernel Modules for Synology
+# synology-kernelmodules
 
-## (Primarily motivated by docker v28 requiring iptables_raw modules) - but could be extended and used for other things.
+> [!NOTE]
+> The optional kernel modules newer Docker releases need on Synology NAS, compiled from Synology's own toolchains and kernel sources.
+>
+> Companion to [synology-docker](https://github.com/telnetdoogie-labs/synology-docker), which updates Docker itself.
 
----
+[![Build Kernel Modules](https://github.com/telnetdoogie-labs/synology-kernelmodules/actions/workflows/build-modules.yml/badge.svg)](https://github.com/telnetdoogie-labs/synology-kernelmodules/actions/workflows/build-modules.yml) ![Release][kernelmodules-release] ![Last Commit][kernelmodules-last-commit] ![Issues][kernelmodules-issues] ![Pull Requests][kernelmodules-pulls]
 
-## Using Docker
+## Why this exists
 
-I am just using docker now which automates all the above. All you have to pass is the platform name, like `apollolake` or `geminilake`
+Docker 28 and newer needs firewall modules that Synology leaves out of DSM 7.
 
-- mapping a volume like the below will automatically pull the created modules out of the build onto the host for publishing.
+This repo builds them for every x86_64 platform Synology publishes DSM 7 sources for:
 
-| :warning: I strongly advise you DO NOT run this in a container on your NAS as the host. The toolkit specifically advises against that, and I think given what it does with `/proc` it might not be a great idea. |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module            | What it's for                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `iptable_raw.ko`  | IPv4 `raw` firewall table, which Docker 28 and newer needs                               |
+| `ip6table_raw.ko` | The same for IPv6                                                                        |
+| `overlay.ko`      | The overlay filesystem, used by Docker's `overlay2` storage driver (not on 3.10 kernels) |
 
+**Updating Docker with synology-docker?** You don't need to do anything here. It downloads the two `raw` modules for your NAS, checks them, and loads them before Docker starts.
+
+> [!IMPORTANT]
+> **This is not supported by Synology.**
+> Kernel modules run as root, and a bad one can crash your NAS. Always have backups.
+> Each module is checked against its platform's kernel version when it's built, but not every platform has been tested on hardware. The builds for 3.10 kernels (avoton, braswell, bromolow, cedarview, and grantley) haven't been tested on hardware at all.
+
+- [Install a module](#install-a-module)
+- [Build a module yourself](#build-a-module-yourself)
+- [How releases are made](#how-releases-are-made)
+- [Contributing](#contributing)
+
+## Install a module
+
+### 1. Find your platform and kernel
+
+Run this on your NAS:
+
+```bash
+uname -r   # kernel version, for example 4.4.302+
+uname -a   # ends with your platform, for example synology_geminilake_920+
 ```
+
+In that example, the platform is `geminilake`. Both have to match: a module built for another kernel version won't load.
+
+### 2. Download the modules
+
+Get `<platform>.zip` from the [latest release](https://github.com/telnetdoogie-labs/synology-kernelmodules/releases/latest). The release notes list every platform with its kernel version. The same files are in [`compiled_modules/`](compiled_modules), sorted by kernel version and platform.
+
+If your platform isn't listed, Synology may not have published its sources yet. New platforms are added automatically when it does.
+
+### 3. Load them
+
+Unzip the file, copy the `.ko` files to your NAS, and run this from the folder they're in:
+
+```bash
+for m in iptable_raw ip6table_raw; do
+  sudo install -o root -g root -m 644 "$m.ko" /lib/modules/
+  sudo insmod "/lib/modules/$m.ko"
+done
+lsmod | grep raw
+```
+
+`iptable_raw` and `ip6table_raw` should both be listed. If `insmod` reports an error:
+
+- **`File exists`**: the module is already loaded.
+- **`Invalid module format`**: the module is for a different kernel. Check step 1 again.
+
+Most people don't need `overlay.ko`. If you do, install it the same way.
+
+### 4. Load them at every boot
+
+Modules loaded with `insmod` are gone after a restart. In DSM, go to **Control Panel > Task Scheduler**, create a triggered task that runs a user-defined script at boot-up as `root`, and add:
+
+```bash
+insmod /lib/modules/iptable_raw.ko
+insmod /lib/modules/ip6table_raw.ko
+```
+
+After a DSM update, check that the modules still load. If the kernel version has changed, you need the matching ones.
+
+## Build a module yourself
+
+You need Docker on a Linux machine (WSL works). Set `PLATFORM` to your platform:
+
+```bash
 docker build -t compile_modules .
 docker run --privileged --rm -v ./compiled_modules:/compiled_modules:rw -e PLATFORM=apollolake compile_modules
 ```
 
-### Where the platforms come from
+> [!WARNING]
+> Don't build on your NAS. Synology's toolkit advises against it, and the build needs a privileged container.
 
-There's no platform list to maintain. Each build reads [Synology's toolchain archive](https://archive.synology.com/download/ToolChain) and uses the toolchain and kernel source from the newest DSM 7 release that includes your platform. New platforms are buildable as soon as Synology publishes their sources, and platforms Synology stops updating keep building from their last release.
+The modules end up in `compiled_modules/<kernel>/<platform>/`, for example `compiled_modules/4.4.302+/apollolake/iptable_raw.ko`. Each build starts from scratch and downloads the toolchain and sources again.
 
-- **List the platforms:** run the container without `PLATFORM`, or run `python3 discover_platforms.py | jq -r 'keys[]'`.
-- **Match an older DSM:** add `-e DSM_VERSION=7.2` to build from DSM 7.2 sources instead of the newest.
-- **Pin exact sources:** mount your own file with `-v ./my_platforms.json:/synology-toolkit/platforms.json:ro`. Use the format `discover_platforms.py` prints.
-
-The kernel version each platform runs (e.g. `4.4.302+`) comes from a small table in `discover_platforms.py` covering DSM 7's three kernel series. That's the only thing to update, and only if Synology moves to a new kernel series. Discovery fails with an error naming the platform if that happens, so it can't be missed.
-
-## Using GitHub Actions
-
-The `Build Kernel Modules` workflow (`.github/workflows/build-modules.yml`) runs the same Docker build on GitHub's runners, one parallel job per platform, so you don't need a Linux box at all.
-
-- **Weekly, with no manual steps:** every Monday it checks Synology's archive and rebuilds any platform whose toolchain or kernel source differs from what `compiled_modules/` was built from (recorded in `compiled_modules/sources.json`), including platforms Synology has newly published. It then opens a PR with the new modules, merges it, and publishes a release of every platform. If nothing changed, nothing is built or released.
-  - Versions are picked automatically: a release that adds a platform bumps the minor version (`v1.1.0` → `v1.2.0`), anything else bumps the patch version (`v1.1.0` → `v1.1.1`).
-  - A platform that fails to build is left out and retried the next week. The rest still ship, and the run shows the failure.
-- **Run it manually:** Actions → _Build Kernel Modules_ → _Run workflow_. Enter `all` or a list of platforms such as `apollolake, geminilake`, and optionally a DSM version such as `7.2`. Under _What to do with the new builds_, choose _open a pull request_ to review the results first, or _merge and release_ to do what the weekly run does.
-- **On code changes:** it builds every platform whenever the build files change on a PR or on `main`, as a test. Nothing is published. To ship modules built by changed build scripts, run it manually with _merge and release_, or push a tag.
-- **Tags:** pushing a tag like `v2.0.0` builds every platform from scratch and releases it under that tag. To write the notes yourself, first save a **draft** release for that tag (don't publish it), then push the tag: the build attaches its files to the draft, adds the generated notes below yours, and publishes it. Releases are immutable, so a release that's already published can't take new files.
-
-Releases attach one zip per platform (`<platform>.zip`), `all-platforms.zip`, `sources.json` listing the exact toolchain and kernel URLs used, and `SHA256SUMS` for those files. The release notes are written by `.github/scripts/release_notes.py`: a table of every platform with its kernel version, modules, DSM source release, what changed since the previous release, and a download link; install steps; then GitHub's changelog grouped by PR title prefix (`feat:`, `fix:`, `ci:`, `docs:`) with bots left out.
-
-Each run lists the platforms it found in the run summary, checks that the expected `.ko` files were produced, and checks that their `vermagic` matches the platform's kernel version. Download the results from the run's **Artifacts** section: there is one `modules-<platform>` artifact per platform, plus a combined `compiled_modules`.
-
-`compiled_modules/SHA256SUMS` lists a SHA256 checksum for every module on `main`. It's rewritten in the same commit whenever modules change, so tools that download modules from `main` can check them before loading:
+Check that `vermagic` matches `uname -r` on your NAS exactly, including the `+`:
 
 ```bash
-cd compiled_modules && sha256sum -c SHA256SUMS
+modinfo compiled_modules/4.4.302+/apollolake/iptable_raw.ko
 ```
 
-The checksums come from this repo, like the modules, so they catch corrupted or partial downloads, not a compromised repo.
-
-Repository settings this needs:
-
-- _Settings → Actions → General → Workflow permissions_: allow GitHub Actions to create and approve pull requests.
-- If `main` is protected by a branch rule or ruleset that requires reviews or status checks, the workflow can't merge its own PR. Add GitHub Actions to the ruleset's bypass list, or the weekly run will stop at an open PR.
-- GitHub pauses scheduled workflows after 60 days without repository activity. Re-enable it from the Actions tab if that happens.
-
-## Experimental - Legacy builds
-
-Older platforms (avoton, braswell, bromolow, grantley, cedarview) run Linux 3.10, which needs the 'legacy' Dockerfile with an older compiler. These builds haven't been tested on hardware yet.
-
-Only `iptable_raw.ko` and `ip6table_raw.ko` are built for 3.10. overlayfs arrived in Linux 3.18, and Synology's 3.10 kernel source doesn't include it (it ships aufs instead), so there is no `overlay.ko` for these platforms.
-
 ```
-docker build -t compile_modules_legacy -f Dockerfile_legacy .
-docker run --privileged --rm -v ./compiled_modules:/compiled_modules:rw -e PLATFORM=avoton compile_modules_legacy
-```
-
-#### Once run for your platform, your modules should be available in the appropriate folders for copying to your synology. Given the above setup, they're in (for example):
-
-- `compiled_modules/4.4.302+/apollolake/iptable_raw.ko`
-- `compiled_modules/4.4.302+/apollolake/ip6table_raw.ko`
-
-#### If you're on a linux box or have WSL, you can check the details of the mod by running, for example:
-
-- `sudo modinfo net/ipv4/netfilter/iptable_raw.ko` - The `vermagic` line has to match the kernel version of your NAS precisely (including the `+` suffix):
-
-```
-filename:       net/ipv4/netfilter/iptable_raw.ko
 license:        GPL
 depends:        ip_tables
 retpoline:      Y
 vermagic:       4.4.302+ SMP mod_unload
 ```
 
-#### You can now copy these files to your NAS in `/lib/modules`
+### 3.10 kernels
 
-#### Change the permissions and ownership of the new `.ko` files on the NAS:
+avoton, braswell, bromolow, cedarview, and grantley run Linux 3.10, which needs an older compiler:
 
-```
-sudo chown root:root /lib/modules/{iptable_raw.ko,ip6table_raw.ko}
-sudo chmod 644 /lib/modules/{iptable_raw.ko,ip6table_raw.ko}
-```
-
-#### Load the modules one time:
-
-```
-sudo insmod /lib/modules/ip6table_raw.ko
-sudo insmod /lib/modules/iptable_raw.ko
+```bash
+docker build -t compile_modules_legacy -f Dockerfile_legacy .
+docker run --privileged --rm -v ./compiled_modules:/compiled_modules:rw -e PLATFORM=avoton compile_modules_legacy
 ```
 
-#### Assuming you received no errors, validate they're loaded:
+There's no `overlay.ko` for these. The overlay filesystem arrived in Linux 3.18, and Synology's 3.10 kernel ships aufs instead.
 
+### Choosing platforms and sources
+
+There's no platform list to maintain. Each build reads [Synology's toolchain archive](https://archive.synology.com/download/ToolChain) and uses the newest DSM 7 release that includes your platform. Platforms that Synology stops updating keep building from their last release.
+
+- **List the platforms:** `python3 discover_platforms.py | jq -r 'keys[]'`
+- **Build for an older DSM:** add `-e DSM_VERSION=7.2`
+- **Pin exact sources:** mount your own list with `-v ./my_platforms.json:/synology-toolkit/platforms.json:ro`, in the format `discover_platforms.py` prints
+- **Build every platform:** run `./compile_for_all.sh` after building the `compile_modules` image. It leaves out 3.10 kernels.
+
+### Changing the build
+
+- `entrypoint.sh` runs the whole build, so start there.
+- `config_modification.json` lists the kernel options to turn on.
+- `apply_patches.sh` runs before compiling, for changes to the kernel source.
+- `fix_relocs.py` makes the 3.10 modules loadable by that kernel.
+- `discover_platforms.py` finds the platforms. Its `DSM7_KERNELS` table is the only thing to update by hand, and only when Synology moves to a new kernel series. Until then, discovery stops with an error that names the platform.
+
+If the build needs a new file, copy it into the image in the Dockerfile.
+
+To build without Docker, see the [original manual steps](NON-DOCKER-README.md).
+
+## How releases are made
+
+The [Build Kernel Modules](.github/workflows/build-modules.yml) workflow runs the same Docker build on GitHub, with one job per platform. It checks that every expected module was built and that its `vermagic` matches the platform's kernel.
+
+| When                                     | What happens                                                                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Every Monday                             | Rebuilds platforms with new Synology sources, merges the result, and publishes a release. If nothing changed, nothing is built. |
+| Build files change, in a PR or on `main` | Builds every platform as a test. Nothing is published.                                                                          |
+| Run by hand from the Actions tab         | Builds the platforms and DSM version you choose, then does nothing, opens a PR, or merges and releases.                         |
+| A tag such as `v2.0.0` is pushed         | Builds every platform from scratch and releases it under that tag.                                                              |
+
+A platform that fails the weekly build is left out and tried again the next week. The others still ship.
+
+To ship modules after changing the build scripts, run the workflow by hand with _merge and release_, or push a tag.
+
+### Versions and release files
+
+Automatic releases raise the minor version when they add a platform (`v1.1.0` to `v1.2.0`) and the patch version otherwise (`v1.1.0` to `v1.1.1`).
+
+Each release has one zip per platform, `all-platforms.zip`, and `sources.json`, which lists the exact toolchain and kernel URLs used. Releases after v1.0.1 also include `SHA256SUMS` for those files.
+
+To write your own release notes, save a **draft** release for the tag before you push it. The build attaches its files, adds the generated notes below yours, and publishes it. The files in a published release can't be changed.
+
+### Checksums
+
+`compiled_modules/SHA256SUMS` covers every module on `main` and is updated whenever they change:
+
+```bash
+cd compiled_modules && sha256sum -c SHA256SUMS
 ```
-$ sudo lsmod | grep raw
-iptable_raw             1452  0
-ip6table_raw            1456  0
-ip6_tables             14933  14 ip6table_filter,ip6table_raw
-ip_tables              14342  4 iptable_filter,iptable_mangle,iptable_nat,iptable_raw
-x_tables               17395  24 ip6table_filter,xt_ipvs,xt_iprange,xt_mark,xt_recent,ip_tables,xt_tcpudp,ipt_MASQUERADE,xt_geoip,xt_limit,xt_state,xt_conntrack,xt_LOG,xt_mac,xt_nat,xt_set,xt_multiport,iptable_filter,ip6table_raw,xt_REDIRECT,iptable_mangle,ip6_tables,xt_addrtype,iptable_raw
-```
 
-#### If you want to load the libraries on startup, add the `insmod` lines from above to a Scheduled Task, running as `root` on boot, or add to a service that is loading modules on startup.
+The checksums come from this repo, like the modules, so they catch damaged downloads, not a compromised repo.
 
----
+### Repository settings
 
-## If you want to modify this...
-
-`entrypoint.sh` is where everything happens. If you include additional files be sure to modify the Dockerfile to copy them into the container on build.
-Currently, `entrypoint.sh` reads the `PLATFORM` value that's passed in, looks it up with `discover_platforms.py`, and uses that to set up the DSM toolchain which downloads the cross-compiler and sets the environment up for build.
-
-`apply_patches.sh` gets called from `entrypoint.sh` before compilation, in case any modifications are needed to config or source.
-
-Once module compilations are complete, compiled modules are copied out to the `/compiled_modules` folder
-
-So... if you want to make significant changes to this, `entrypoint.sh` is the place to start.
-
-The way this is set up currently (the way I run it, with `--rm`) the container is stateless so DSM toolchain downloads etc happen anew each time.
-
-Happy tinkering!
+- **Settings > Actions > General > Workflow permissions:** allow GitHub Actions to create and approve pull requests.
+- **Protected `main`:** if it requires reviews or status checks, add GitHub Actions to the bypass list. Otherwise, the weekly run stops at an open PR.
+- **Inactive repo:** GitHub pauses scheduled workflows after 60 days without activity. You can turn them back on from the Actions tab.
 
 ## Contributing
 
-PRs are **VERY** welcome here. Many of the recent updates have been contributed by users just like you.
+PRs are **VERY** welcome here. Users like you have contributed many recent updates.
 
-1. Open an [Issue](https://github.com/telnetdoogie-labs/synology-kernelmodules/issues)
+1. Open an [issue](https://github.com/telnetdoogie-labs/synology-kernelmodules/issues)
 2. [Fork the repo](https://github.com/telnetdoogie-labs/synology-kernelmodules/fork)
-3. Make and test your change on real hardware
-4. Submit a PR back to this repo, and link with a comment to the Issue you created.
-5. Provide details on what you did, what you've tested it on, and the results of those tests.
+3. Make your change and test it, on real hardware if it affects the modules
+4. Open a PR that links the issue
+5. Say what you changed, what you tested it on, and what happened
+
+Leave rebuilt files in `compiled_modules/` out of your PR, because the workflow updates them itself. [AGENTS.md](AGENTS.md) has the full guidelines, for people as well as AI agents.
+
+Loaded a module on a 3.10 NAS? Please [open an issue](https://github.com/telnetdoogie-labs/synology-kernelmodules/issues) and tell us whether it worked.
+
+Questions are welcome in [Discussions](https://github.com/orgs/telnetdoogie-labs/discussions).
+
+## Credits
+
+- Original work by [@telnetdoogie](https://github.com/telnetdoogie)
+- Automated builds and releases, 3.10 module fixes, and maintenance by [@bslatyer](https://github.com/bslatyer)
+- r1000nk modules by [@kurz-schluss](https://github.com/kurz-schluss)
+- v1000 modules by [@hirenshah](https://github.com/hirenshah)
+- Dockerfile fix by [@andyzickler](https://github.com/andyzickler)
+
+[kernelmodules-release]: https://img.shields.io/github/v/release/telnetdoogie-labs/synology-kernelmodules.svg
+[kernelmodules-last-commit]: https://img.shields.io/github/last-commit/telnetdoogie-labs/synology-kernelmodules.svg
+[kernelmodules-issues]: https://img.shields.io/github/issues/telnetdoogie-labs/synology-kernelmodules.svg
+[kernelmodules-pulls]: https://img.shields.io/github/issues-pr-raw/telnetdoogie-labs/synology-kernelmodules.svg
