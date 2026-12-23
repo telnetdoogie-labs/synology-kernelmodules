@@ -286,12 +286,25 @@ fi
 #------------------------------------------------------
 
 FINAL_FOLDER="/compiled_modules/$SYNO_VERSION.$SYNO_PATCHLEVEL.$SYNO_SUBLEVEL$SYNO_EXTRAVERSION/$PLATFORM"
-mkdir -p $FINAL_FOLDER
-cp net/ipv4/netfilter/iptable_raw.ko $FINAL_FOLDER/iptable_raw.ko
-cp net/ipv6/netfilter/ip6table_raw.ko $FINAL_FOLDER/ip6table_raw.ko
+MODULES="net/ipv4/netfilter/iptable_raw.ko net/ipv6/netfilter/ip6table_raw.ko"
 if [ -d fs/overlayfs ]; then
-  cp fs/overlayfs/overlay.ko $FINAL_FOLDER/overlay.ko
+  MODULES="$MODULES fs/overlayfs/overlay.ko"
 fi
+
+# A failed make doesn't stop this script, so check that every module was built before copying any.
+# Otherwise older modules already in the output folder would pass for this build's.
+for module in $MODULES; do
+  if [ ! -f "$module" ]; then
+    echo "Error: ${module##*/} was not built. Look for the first error from make above."
+    echo "No modules were copied. Any already in $FINAL_FOLDER are from an earlier build."
+    exit 1
+  fi
+done
+
+mkdir -p $FINAL_FOLDER
+for module in $MODULES; do
+  cp "$module" $FINAL_FOLDER/ || exit 1
+done
 
 # Linux 3.10's module loader predates R_X86_64_PLT32.
 if [ "$SYNO_VERSION" = "3" ]; then
