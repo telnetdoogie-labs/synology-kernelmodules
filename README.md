@@ -152,6 +152,8 @@ The [Build Kernel Modules](.github/workflows/build-modules.yml) workflow runs th
 
 A platform that fails the weekly build is left out and tried again the next week. The others still ship.
 
+If Synology's server sends a broken toolchain or kernel source, that platform is skipped with a warning and keeps its current modules. Tags are the exception: they release every platform, so a broken download stops the release.
+
 To ship modules after changing the build scripts, run the workflow by hand with _merge and release_, or push a tag.
 
 ### Versions and release files
