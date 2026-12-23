@@ -90,7 +90,7 @@ sudo apt install build-essential \
 #### 14. Your modules should now be available in the appropriate folders for copying to your synology. Given the above, they're in:
 
 - `net/ipv4/netfilter/iptable_raw.ko`
-- `net/ipv6/netfilter/iptable_raw.ko`
+- `net/ipv6/netfilter/ip6table_raw.ko`
 
 #### 15. You can check the details of the mod by running, for example:
 
