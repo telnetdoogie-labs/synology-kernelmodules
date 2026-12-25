@@ -199,7 +199,7 @@ Questions are welcome in [Discussions](https://github.com/orgs/telnetdoogie-labs
 ## Credits
 
 - Original work by [@telnetdoogie](https://github.com/telnetdoogie)
-- Automated builds and releases, 3.10 module fixes, and maintenance by [@bslatyer](https://github.com/bslatyer)
+- Automated builds and releases, 3.10 module fixes, and maintenance by [@xmarqs](https://github.com/xmarqs)
 - r1000nk modules by [@kurz-schluss](https://github.com/kurz-schluss)
 - v1000 modules by [@hirenshah](https://github.com/hirenshah)
 - Dockerfile fix by [@andyzickler](https://github.com/andyzickler)
