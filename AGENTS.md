@@ -8,6 +8,29 @@ Guidance for AI agents (and the people steering them) contributing to this repos
 
 Most users never build anything. They download the modules for their platform, copy them to `/lib/modules`, and load them as root with `insmod`, often following another project's guide. A module built for the wrong kernel fails to load, and a bad one can crash the NAS. Judge every change from their point of view.
 
+## A person has to be involved
+
+We accept AI-assisted work. We don't review work that no person has read. If you are an agent:
+
+- **Stop before you submit.** Don't open an issue or PR, or post a comment or review, on your own. Prepare the branch and a draft, then hand both to the person you are working for. Submit only after they have read the whole diff or draft and told you to go ahead. A request to "fix this and open a PR" made before they saw the result doesn't count.
+- **Identify yourself.** Start the body of every AI-assisted issue and PR with this line:
+
+  ```text
+  AI-assisted: <tool and model> | Read by a person: <yes/no> | Loaded on a NAS: <yes/no>
+  ```
+
+  Start comments you write with `AI-assisted: <tool and model>`.
+
+- **Don't answer for the person.** Write "yes" or tick a template box only if it really happened: they told you they read it, or one of you ran it. If you don't know, the answer is "no".
+- **Use the template.** `gh pr create --body` and the API skip it, so copy in `.github/PULL_REQUEST_TEMPLATE.md` and fill it out, including the AI box and how you used the tool. For issues, use the headings from the matching form in `.github/ISSUE_TEMPLATE/`.
+- **Let the person explain why.** They should say in their own words what problem they hit and why this change fixes it. They also need to understand the change well enough to answer review comments. Don't post generated replies they haven't read.
+- **Non-maintainers may have only one AI-assisted PR open at a time.**
+- **Never approve or merge your own PR.**
+
+If nobody has read the code, don't open a PR. Open an issue that describes the problem instead: what happened, what you expected, the NAS model, platform, and DSM version, and the exact error. That is more useful to us than unread code. Report only problems someone has actually hit or reproduced, not ones guessed from reading the code.
+
+PRs that no person has read will be closed without review.
+
 ## Scope
 
 **In scope:**
@@ -34,8 +57,9 @@ If you are unsure whether something is in scope, open an issue and ask before wr
 4. **No new tools, languages, or dependencies without asking first.** Shell and the Python standard library only. No pip packages, new CI jobs, linters, or package manifests without an issue where a maintainer has agreed.
 5. **No style-only churn.** Do not mix formatting changes into behavior changes.
 6. **Don't change user-facing behavior silently.** If a change alters which platforms are built, which modules ship, where files land, or how releases are versioned, say so plainly in the PR description.
-7. **Link an issue.** Reference the issue the PR fixes (`Fixes #123`). For anything beyond a small bug fix, the issue should exist and be agreed upon before the PR.
+7. **Agree on it first.** A small bug fix can go straight to a PR. Anything bigger, including every new module, needs an issue where a maintainer has agreed. Link the issue if there is one (`Fixes #123`), but don't open one only to have something to link.
 8. **Use conventional commit titles**, such as `fix: ...`, `feat: ...`, `docs: ...`, `ci: ...`. Release notes group changes by these prefixes, so write a clear PR title. Don't hand-write release notes.
+9. **Look for existing work.** Search open and closed issues and PRs first. Don't open a second PR for the same change, or bring back a declined idea unless you have new information.
 
 ## Writing the code
 
@@ -91,19 +115,14 @@ Then check the output with `.github/scripts/verify-modules.sh compiled_modules/<
 - In the PR description, say exactly what you ran: which platforms you built, which NAS model and DSM version you loaded modules on, and what you didn't test.
 - The legacy 3.10 builds haven't been tested on hardware. Don't claim they work unless you loaded them on a 3.10 NAS.
 
-## AI disclosure
-
-- Tick the AI box in the PR template and say which tool you used and how.
-- Say what a human actually checked: what was read, what was run, and what was not.
-- Non-maintainers may have only one AI-assisted PR open at a time.
-- An agent must not approve or merge its own PR.
-
 ## Before you open a PR
 
-- [ ] It's in scope, and it's one change
-- [ ] There's an agreed issue, and the PR links it
+- [ ] A person has read the whole diff, can explain it, and said to submit it
+- [ ] The PR body starts with the `AI-assisted:` line, if AI was used, and includes the filled-out template
+- [ ] It's in scope, it's one change, and nobody has already proposed it
+- [ ] There's an agreed issue and the PR links it, unless it's a small bug fix
 - [ ] Nothing in `compiled_modules/` is changed
 - [ ] No new tools, languages, or dependencies, unless agreed
 - [ ] Built at least one platform per affected kernel series, and `verify-modules.sh` passes
-- [ ] ShellCheck passes on changed scripts
-- [ ] The PR description says what changed, why, how it was tested (including hardware), and how AI was used
+- [ ] ShellCheck shows no new warnings on changed scripts
+- [ ] The PR description says what changed, why, how it was tested (including hardware), what wasn't, and how AI was used

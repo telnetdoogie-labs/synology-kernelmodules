@@ -184,13 +184,15 @@ The checksums come from this repo, like the modules, so they catch damaged downl
 
 PRs are **VERY** welcome here. Users like you have contributed many recent updates.
 
-1. Open an [issue](https://github.com/telnetdoogie-labs/synology-kernelmodules/issues)
+1. Open an [issue](https://github.com/telnetdoogie-labs/synology-kernelmodules/issues) and wait for a maintainer to agree on the approach. You can skip this for a small bug fix.
 2. [Fork the repo](https://github.com/telnetdoogie-labs/synology-kernelmodules/fork)
 3. Make your change and test it, on real hardware if it affects the modules
-4. Open a PR that links the issue
+4. Open a PR, and link the issue if you opened one
 5. Say what you changed, what you tested it on, and what happened
 
 Leave rebuilt files in `compiled_modules/` out of your PR, because the workflow updates them itself. [AGENTS.md](AGENTS.md) has the full guidelines, for people as well as AI agents.
+
+Using AI? Follow [AGENTS.md](AGENTS.md): start your issue or PR with its `AI-assisted:` line, read everything before you submit it, and keep to one AI-assisted PR at a time. PRs that no person has read will be closed without review.
 
 Loaded a module on a 3.10 NAS? Please [open an issue](https://github.com/telnetdoogie-labs/synology-kernelmodules/issues) and tell us whether it worked.
 
@@ -199,7 +201,7 @@ Questions are welcome in [Discussions](https://github.com/orgs/telnetdoogie-labs
 ## Credits
 
 - Original work by [@telnetdoogie](https://github.com/telnetdoogie)
-- Automated builds and releases, 3.10 module fixes, and maintenance by [@xmarqs](https://github.com/xmarqs)
+- Automated builds and releases, 3.10 module fixes, and maintenance by [@ajmarqs](https://github.com/ajmarqs)
 - r1000nk modules by [@kurz-schluss](https://github.com/kurz-schluss)
 - v1000 modules by [@hirenshah](https://github.com/hirenshah)
 - Dockerfile fix by [@andyzickler](https://github.com/andyzickler)
