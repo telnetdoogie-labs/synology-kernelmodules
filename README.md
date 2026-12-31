@@ -198,6 +198,10 @@ Loaded a module on a 3.10 NAS? Please [open an issue](https://github.com/telnetd
 
 Questions are welcome in [Discussions](https://github.com/orgs/telnetdoogie-labs/discussions).
 
+## License
+
+The build scripts, workflow and docs are released under the [MIT License](LICENSE). The files in `compiled_modules/` and in the releases are Linux kernel modules built from Synology's kernel sources, so they stay under the kernel's own license, GPL-2.0.
+
 ## Credits
 
 - Original work by [@telnetdoogie](https://github.com/telnetdoogie)
