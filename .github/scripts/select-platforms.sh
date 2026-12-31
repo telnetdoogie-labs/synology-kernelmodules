@@ -13,7 +13,7 @@ include_legacy=${3:-false}
 known=$(jq -r 'keys[]' "$json_file")
 wanted=$(echo "$requested" | tr ', ' '[\n*]' | sed '/^$/d' | sort -u)
 
-if [ -z "$wanted" ] || echo "$wanted" | grep -qx all; then
+if [ -z "$wanted" ] || grep -qx all <<< "$wanted"; then
   wanted=$known
   explicit=false
 else

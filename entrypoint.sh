@@ -39,6 +39,7 @@ echo "PLATFORM is set to: $PLATFORM"
 jq --arg PLATFORM "$PLATFORM" '.[$PLATFORM] | {kernel, toolchain}' platforms.json
 
 # read all the values from the platforms file.
+# shellcheck disable=SC2046 # split on purpose: one SYNO_name=value per line
 export $(jq -r --arg PLATFORM "$PLATFORM" '.[$PLATFORM] | to_entries | map("SYNO_\(.key)=\(.value)") | .[]' platforms.json)
 
 
@@ -120,6 +121,7 @@ echo "Downloads..."
 echo
 #download toolkit
 echo "Downloading toolchain for $PLATFORM"
+# shellcheck disable=SC2154 # exported from platforms.json above
 toolchain_fn=$(basename "$SYNO_toolchain")
 fetch "$toolchain_fn" "$SYNO_toolchain" || exit 1
 toolchain_folder=$(tar -Jtf "${toolchain_fn}" | cut -d/ -f1 | uniq | head -n 1)
@@ -128,6 +130,7 @@ echo "Archive top-level folder name: $toolchain_folder"
 
 #download kernel
 echo "Downloading kernel source for $PLATFORM"
+# shellcheck disable=SC2154 # exported from platforms.json above
 kernel_fn=$(basename "$SYNO_kernel")
 fetch "$kernel_fn" "$SYNO_kernel" || exit 1
 kernel_folder=$(tar -Jtf "${kernel_fn}" | cut -d/ -f1 | uniq | head -n 1)
@@ -250,11 +253,11 @@ make modules_prepare
 # make modules -j$(nproc) KBUILD_MODPOST_NOFINAL=1
 
 # compile the modules needed.
-make -j$(nproc) M=net/ipv4/netfilter modules
-make -j$(nproc) M=net/ipv6/netfilter modules
+make -j"$(nproc)" M=net/ipv4/netfilter modules
+make -j"$(nproc)" M=net/ipv6/netfilter modules
 # overlayfs joined Linux in 3.18; Synology's 3.10 kernels don't have it (they ship aufs instead).
 if [ -d fs/overlayfs ]; then
-  make -j$(nproc) M=fs/overlayfs modules
+  make -j"$(nproc)" M=fs/overlayfs modules
 else
   echo "Skipping overlay.ko: this kernel has no fs/overlayfs"
 fi
